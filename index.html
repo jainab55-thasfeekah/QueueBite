@@ -80,13 +80,28 @@
       <p>Manage menu items, orders and payment claims.</p>
     </div>
 
-    <div id="adminLogin" class="admin-login">
-      <h2>Administrator access</h2>
-      <p>Enter the demo administrator password.</p>
-      <input id="adminPassword" type="password" placeholder="Enter admin password">
-      <button id="adminLoginButton" class="primary-btn">Unlock dashboard</button>
-      <small>Demo password: <strong>QueueBite@123</strong></small>
-    </div>
+<div id="adminLogin" class="admin-login">
+  <h2>Administrator access</h2>
+  <p>Sign in using your Firebase administrator account.</p>
+
+  <input
+    id="adminEmail"
+    type="email"
+    placeholder="Admin email"
+  >
+
+  <input
+    id="adminPassword"
+    type="password"
+    placeholder="Admin password"
+  >
+
+  <button id="adminLoginButton" class="primary-btn">
+    Sign in
+  </button>
+</div>
+
+    
 
     <div id="adminPanel" hidden>
       <div class="stats-grid">
@@ -198,6 +213,6 @@
   <small>College canteen prototype • 2026</small>
 </footer>
 
-<script src="app.js"></script>
+<script type="module" src="app.js"></script>
 </body>
 </html>
