@@ -1,0 +1,132 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#11101a">
+  <title>QueueBite | Smart Canteen</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="#"><span class="brand-icon">Q</span> QueueBite</a>
+    <nav>
+      <button class="nav-btn active" data-page="home">Home</button>
+      <button class="nav-btn" data-page="menu">Menu</button>
+      <button class="nav-btn" data-page="orders">My Orders</button>
+      <button class="nav-btn" data-page="admin">Admin</button>
+    </nav>
+    <div class="header-right">
+      <button id="cartButton" class="cart-button">🛒 Cart <span id="cartCount">0</span></button>
+      <span id="userLabel">Guest</span>
+    </div>
+  </header>
+
+  <main>
+    <section id="home" class="page active">
+      <div class="hero">
+        <div class="hero-content">
+          <span class="eyebrow">SMART CAMPUS FOOD ORDERING</span>
+          <h1>Skip the queue.<br><span>Enjoy your break.</span></h1>
+          <p>Order your favourite canteen meals online, get a digital token and collect your food without waiting in long queues.</p>
+          <button class="primary-btn" data-go="menu">Explore Menu →</button>
+        </div>
+        <div class="hero-card">
+          <div class="food-emoji">🍔</div>
+          <span class="eyebrow">YOUR NEXT BREAK</span>
+          <h2>Good food. Less waiting.</h2>
+          <p>Order • Track • Collect</p>
+        </div>
+      </div>
+      <div class="stats-grid">
+        <div class="stat-card"><span>🍽️</span><h2 id="homeMenuCount">0</h2><p>Menu items</p></div>
+        <div class="stat-card"><span>🎟️</span><h2 id="homeOrderCount">0</h2><p>Your orders</p></div>
+        <div class="stat-card"><span>⚡</span><h2>Fast</h2><p>Easy ordering</p></div>
+      </div>
+      <div class="section-heading"><div><span class="eyebrow">FRESHLY SERVED</span><h2>Popular picks</h2></div><button class="text-btn" data-go="menu">View all →</button></div>
+      <div id="featuredMenu" class="food-grid"></div>
+    </section>
+
+    <section id="menu" class="page">
+      <div class="page-heading"><span class="eyebrow">WHAT ARE YOU CRAVING?</span><h1>Explore the menu</h1><p>Choose your food and place your order.</p></div>
+      <div class="menu-tools">
+        <input id="searchMenu" type="search" placeholder="Search food items...">
+        <div id="categories" class="categories"></div>
+      </div>
+      <div id="menuGrid" class="food-grid"></div>
+    </section>
+
+    <section id="orders" class="page">
+      <div class="page-heading"><span class="eyebrow">ORDER TRACKER</span><h1>My orders</h1><p>Follow your orders from preparation to collection.</p></div>
+      <div id="orderList" class="order-list"></div>
+    </section>
+
+    <section id="admin" class="page">
+      <div class="page-heading"><span class="eyebrow">CANTEEN CONTROL CENTRE</span><h1>Admin dashboard</h1><p>Manage menu items and update student orders.</p></div>
+      <div id="adminLogin" class="admin-login">
+        <h2>Administrator access</h2>
+        <p>Enter the demo administrator password to manage this browser's canteen data.</p>
+        <input id="adminPassword" type="password" placeholder="Enter admin password">
+        <button id="adminLoginButton" class="primary-btn">Unlock dashboard</button>
+        <small>Demo password: <strong>QueueBite@123</strong></small>
+      </div>
+      <div id="adminPanel" hidden>
+        <div class="stats-grid">
+          <div class="stat-card"><span>📦</span><h2 id="adminOrders">0</h2><p>Total orders</p></div>
+          <div class="stat-card"><span>⏳</span><h2 id="pendingOrders">0</h2><p>Pending orders</p></div>
+          <div class="stat-card"><span>💰</span><h2 id="totalSales">₹0</h2><p>Completed sales</p></div>
+        </div>
+        <div class="admin-columns">
+          <div class="panel">
+            <h2>Add food item</h2>
+            <form id="addFoodForm">
+              <label>Food name<input id="foodName" required placeholder="e.g. Veg Sandwich"></label>
+              <label>Price (₹)<input id="foodPrice" type="number" min="1" required placeholder="50"></label>
+              <label>Category<select id="foodCategory"><option>Snacks</option><option>Meals</option><option>Drinks</option><option>Breakfast</option></select></label>
+              <label>Emoji<input id="foodEmoji" maxlength="5" value="🍽️"></label>
+              <button class="primary-btn" type="submit">Add to menu</button>
+            </form>
+          </div>
+          <div class="panel">
+            <h2>Manage menu</h2>
+            <div id="adminMenuList"></div>
+          </div>
+        </div>
+        <div class="panel">
+          <h2>Manage orders</h2>
+          <div id="adminOrderList"></div>
+        </div>
+        <button id="adminLogout" class="secondary-btn">Lock dashboard</button>
+      </div>
+    </section>
+  </main>
+
+  <div id="cartDrawer" class="drawer" aria-hidden="true">
+    <div class="drawer-panel">
+      <div class="drawer-heading"><h2>Your cart</h2><button id="closeCart" class="close-btn">✕</button></div>
+      <div id="cartItems"></div>
+      <div class="cart-total"><span>Total</span><strong id="cartTotal">₹0</strong></div>
+      <label class="customer-label">Your name<input id="customerName" placeholder="Enter your name"></label>
+      <button id="checkoutButton" class="primary-btn full-btn">Place order</button>
+      <p class="small-note">Demo checkout only. No online payment is collected.</p>
+    </div>
+  </div>
+
+  <div id="tokenModal" class="modal">
+    <div class="modal-card">
+      <button id="closeToken" class="close-btn">✕</button>
+      <span class="eyebrow">ORDER CONFIRMED</span>
+      <div class="token-icon">🎟️</div>
+      <p>Your order token</p>
+      <h1 id="tokenNumber">QB-001</h1>
+      <p id="tokenMessage">Your order has been placed.</p>
+      <button class="primary-btn full-btn" id="viewOrdersButton">Track my order</button>
+    </div>
+  </div>
+
+  <footer><strong>QueueBite</strong><p>Smart ordering. Shorter queues. Better breaks.</p><small>College canteen prototype • 2026</small></footer>
+
+  <script src="app.js"></script>
+</body>
+</html>
