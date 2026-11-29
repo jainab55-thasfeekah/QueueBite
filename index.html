@@ -1,21 +1,203 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#100f18">
+  <title>QueueBite | Smart Campus Canteen</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="topbar">
+  <a class="brand" href="#" data-go="home"><span class="brand-icon">Q</span> QueueBite</a>
+  <nav>
+    <button class="nav-btn active" data-page="home">Home</button>
+    <button class="nav-btn" data-page="menu">Menu</button>
+    <button class="nav-btn" data-page="orders">My Orders</button>
+    <button class="nav-btn" data-page="admin">Admin</button>
+  </nav>
+  <div class="header-right">
+    <button id="cartButton" class="cart-button">🛒 Cart <span id="cartCount">0</span></button>
+  </div>
+</header>
+
+<main>
+  <section id="home" class="page active">
+    <div class="hero">
+      <div class="hero-content">
+        <span class="eyebrow">SMART CAMPUS FOOD ORDERING</span>
+        <h1>Skip the queue.<br><span>Enjoy your break.</span></h1>
+        <p>Order your favourite canteen meals online, get a digital token and collect your food without waiting in long queues.</p>
+        <button class="primary-btn" data-go="menu">Explore Menu →</button>
+      </div>
+      <div class="hero-card">
+        <div class="food-emoji">🍔</div>
+        <span class="eyebrow">YOUR NEXT BREAK</span>
+        <h2>Good food. Less waiting.</h2>
+        <p>Order • Pay • Collect</p>
+      </div>
+    </div>
+
+    <div class="stats-grid">
+      <div class="stat-card"><span>🍽️</span><h2 id="homeMenuCount">0</h2><p>Menu items</p></div>
+      <div class="stat-card"><span>🎟️</span><h2 id="homeOrderCount">0</h2><p>Your orders</p></div>
+      <div class="stat-card"><span>⚡</span><h2>Fast</h2><p>Easy ordering</p></div>
+    </div>
+
+    <div class="section-heading">
+      <div><span class="eyebrow">FRESHLY SERVED</span><h2>Popular picks</h2></div>
+      <button class="text-btn" data-go="menu">View all →</button>
+    </div>
+    <div id="featuredMenu" class="food-grid"></div>
+  </section>
+
+  <section id="menu" class="page">
+    <div class="page-heading">
+      <span class="eyebrow">WHAT ARE YOU CRAVING?</span>
+      <h1>Explore the menu</h1>
+      <p>Choose your food and place your order.</p>
+    </div>
+    <div class="menu-tools">
+      <input id="searchMenu" type="search" placeholder="Search food items...">
+      <div id="categories" class="categories"></div>
+    </div>
+    <div id="menuGrid" class="food-grid"></div>
+  </section>
+
+  <section id="orders" class="page">
+    <div class="page-heading">
+      <span class="eyebrow">ORDER TRACKER</span>
+      <h1>My orders</h1>
+      <p>Follow your orders from preparation to collection.</p>
+    </div>
+    <div id="orderList" class="order-list"></div>
+  </section>
+
+  <section id="admin" class="page">
+    <div class="page-heading">
+      <span class="eyebrow">CANTEEN CONTROL CENTRE</span>
+      <h1>Admin dashboard</h1>
+      <p>Manage menu items, orders and payment claims.</p>
+    </div>
+
+    <div id="adminLogin" class="admin-login">
+      <h2>Administrator access</h2>
+      <p>Enter the demo administrator password.</p>
+      <input id="adminPassword" type="password" placeholder="Enter admin password">
+      <button id="adminLoginButton" class="primary-btn">Unlock dashboard</button>
+      <small>Demo password: <strong>QueueBite@123</strong></small>
+    </div>
+
+    <div id="adminPanel" hidden>
+      <div class="stats-grid">
+        <div class="stat-card"><span>📦</span><h2 id="adminOrders">0</h2><p>Total orders</p></div>
+        <div class="stat-card"><span>⏳</span><h2 id="pendingOrders">0</h2><p>Active orders</p></div>
+        <div class="stat-card"><span>💰</span><h2 id="totalSales">₹0</h2><p>Paid claims</p></div>
+      </div>
+
+      <div class="admin-columns">
+        <div class="panel">
+          <h2>Add food item</h2>
+          <form id="addFoodForm">
+            <label>Food name<input id="foodName" required placeholder="e.g. Veg Sandwich"></label>
+            <label>Price (₹)<input id="foodPrice" type="number" min="1" required placeholder="50"></label>
+            <label>Category
+              <select id="foodCategory">
+                <option>Snacks</option><option>Meals</option>
+                <option>Drinks</option><option>Breakfast</option>
+              </select>
+            </label>
+            <label>Emoji<input id="foodEmoji" maxlength="5" value="🍽️"></label>
+            <button class="primary-btn" type="submit">Add to menu</button>
+          </form>
+        </div>
+        <div class="panel">
+          <h2>Manage menu</h2>
+          <div id="adminMenuList"></div>
+        </div>
+      </div>
+
+      <div class="panel">
+        <h2>Manage all orders</h2>
+        <div id="adminOrderList"></div>
+      </div>
+      <button id="adminLogout" class="secondary-btn">Lock dashboard</button>
+    </div>
+  </section>
+</main>
+
+<!-- CART DRAWER -->
+<div id="cartDrawer" class="drawer" aria-hidden="true">
+  <div class="drawer-panel">
+    <div class="drawer-heading">
+      <h2>Your cart</h2>
+      <button id="closeCart" class="close-btn">✕</button>
+    </div>
+    <div id="cartItems"></div>
+    <div class="cart-total"><span>Total</span><strong id="cartTotal">₹0</strong></div>
+    <label class="customer-label">Your name
+      <input id="customerName" placeholder="Enter your name">
+    </label>
+    <button id="checkoutButton" class="primary-btn full-btn">Continue to payment</button>
+    <p class="small-note">Review your items before continuing.</p>
+  </div>
+</div>
+
+<!-- PAYMENT MODAL -->
+<div id="paymentModal" class="modal">
+  <div class="modal-card payment-card">
+    <button id="closePayment" class="close-btn">✕</button>
+    <span class="eyebrow">QUEUEBITE CHECKOUT</span>
+    <h2>Complete your payment</h2>
+    <p>Scan the QR displayed below.</p>
+    <div class="payment-total">Amount to pay: <strong id="paymentAmount">₹0</strong></div>
+
+    <div class="payment-qr">
+      <img src="https://api.qrserver.com/v1/create-qr-code/?size=220x220&amp;data=QUEUEBITE-DEMO-NOT-FOR-PAYMENT"
+           alt="Demo QR placeholder, not valid for payment">
+    </div>
+
+    <div class="warning">
+      DEMO QR ONLY — NOT A REAL PAYMENT QR.
+      Replace this with your verified canteen UPI QR before accepting payments.
+    </div>
+
+    <label class="customer-label">Transaction reference (optional)
+      <input id="paymentReference" placeholder="Enter UPI reference number">
+    </label>
+
+    <p class="small-note">This prototype cannot verify UPI transactions automatically.</p>
+    <button id="confirmPayment" class="primary-btn full-btn">Submit payment claim (demo)</button>
+    <button id="cancelPayment" class="secondary-btn full-btn">Back to cart</button>
+  </div>
+</div>
+
+<!-- ORDER TOKEN -->
+<div id="tokenModal" class="modal">
+  <div class="modal-card">
+    <button id="closeToken" class="close-btn">✕</button>
+    <span class="eyebrow">ORDER SUBMITTED</span>
+    <div class="token-icon">🎟️</div>
+    <p>Your order token</p>
+    <h1 id="tokenNumber">QB-001</h1>
+    <p id="tokenMessage">Your order has been submitted.</p>
+    <button class="primary-btn full-btn" id="viewOrdersButton">Track my order</button>
+  </div>
+</div>
+
 <footer>
   <strong>QueueBite</strong>
   <p>Smart ordering. Shorter queues. Better breaks.</p>
-
   <div class="website-qr">
     <h3>Scan &amp; Pay</h3>
     <p>Temporary QR placeholder</p>
-    <img
-      src="https://api.qrserver.com/v1/create-qr-code/?size=200x200&amp;data=QUEUEBITE-DEMO-NOT-FOR-PAYMENT"
-      alt="Demo QR - not valid for payment"
-      width="160"
-      height="160"
-    >
-    <small class="qr-warning">
-      DEMO ONLY — THIS QR DOES NOT ACCEPT PAYMENTS.
-    </small>
-    <small>Actual payment QR will be added later.</small>
+    <img src="https://api.qrserver.com/v1/create-qr-code/?size=180x180&amp;data=QUEUEBITE-DEMO-NOT-FOR-PAYMENT"
+         alt="Demo QR, not valid for payment">
+    <small class="qr-warning">DEMO ONLY — NOT VALID FOR PAYMENT</small>
   </div>
-
   <small>College canteen prototype • 2026</small>
 </footer>
+
+<script src="app.js"></script>
+</body>
+</html>
