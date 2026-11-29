@@ -1,430 +1,628 @@
 
-@import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&family=Space+Grotesk:wght@400;500;600;700&display=swap');
+"use strict";
 
-:root {
-  --bg: #100f18;
-  --surface: #191724;
-  --surface2: #211e30;
-  --purple: #9874ff;
-  --purple2: #7650df;
-  --text: #f6f3ff;
-  --muted: #aaa4bb;
-  --border: #302b40;
-  --green: #45d6a0;
-  --red: #ff7185;
+/* =========================================
+   QUEUEBITE - SMART CANTEEN ORDERING SYSTEM
+   ========================================= */
+
+const ADMIN_PASSWORD = "QueueBite@123";
+
+const STORAGE = {
+  menu: "queuebite_menu",
+  orders: "queuebite_orders",
+  cart: "queuebite_cart",
+  counter: "queuebite_token_counter"
+};
+
+const defaultMenu = [
+  { id: 1, name: "Veg Sandwich", price: 45, category: "Snacks", emoji: "🥪", available: true },
+  { id: 2, name: "Cheese Burger", price: 70, category: "Snacks", emoji: "🍔", available: true },
+  { id: 3, name: "Masala Dosa", price: 55, category: "Breakfast", emoji: "🥞", available: true },
+  { id: 4, name: "Idli (2 pcs)", price: 30, category: "Breakfast", emoji: "🍘", available: true },
+  { id: 5, name: "Veg Fried Rice", price: 80, category: "Meals", emoji: "🍚", available: true },
+  { id: 6, name: "Chicken Rice", price: 100, category: "Meals", emoji: "🍗", available: true },
+  { id: 7, name: "Paneer Roll", price: 65, category: "Snacks", emoji: "🌯", available: true },
+  { id: 8, name: "French Fries", price: 50, category: "Snacks", emoji: "🍟", available: true },
+  { id: 9, name: "Fresh Lime Juice", price: 25, category: "Drinks", emoji: "🍋", available: true },
+  { id: 10, name: "Cold Coffee", price: 45, category: "Drinks", emoji: "🥤", available: true },
+  { id: 11, name: "Veg Meals", price: 90, category: "Meals", emoji: "🍛", available: true },
+  { id: 12, name: "Tea", price: 15, category: "Drinks", emoji: "☕", available: true }
+];
+
+function loadData(key, fallback) {
+  try {
+    const value = localStorage.getItem(key);
+    return value ? JSON.parse(value) : fallback;
+  } catch (error) {
+    console.error("Storage error:", error);
+    return fallback;
+  }
 }
 
-* { box-sizing: border-box; margin: 0; padding: 0; }
+let menu = loadData(STORAGE.menu, null);
+let orders = loadData(STORAGE.orders, []);
+let cart = loadData(STORAGE.cart, []);
+let adminUnlocked = false;
+let activeCategory = "All";
 
-body {
-  background: var(--bg);
-  color: var(--text);
-  font-family: 'DM Sans', sans-serif;
-  line-height: 1.6;
+if (!Array.isArray(menu)) menu = null;
+if (!Array.isArray(orders)) orders = [];
+if (!Array.isArray(cart)) cart = [];
+
+if (!menu) {
+  menu = defaultMenu;
+  saveData(STORAGE.menu, menu);
 }
 
-button, input, select { font: inherit; }
-button { cursor: pointer; }
-
-.topbar {
-  height: auto;
-  min-height: 76px;
-  padding: 14px 5%;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 20px;
-  flex-wrap: wrap;
-  background: rgba(25,23,36,.96);
-  border-bottom: 1px solid var(--border);
-  position: sticky;
-  top: 0;
-  z-index: 10;
-  backdrop-filter: blur(14px);
+function saveData(key, data) {
+  try {
+    localStorage.setItem(key, JSON.stringify(data));
+  } catch (error) {
+    alert("Unable to save data in this browser. Please check browser storage.");
+    console.error(error);
+  }
 }
 
-.brand {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  font: 700 23px 'Space Grotesk', sans-serif;
-  color: white;
-  text-decoration: none;
+function escapeHTML(value) {
+  return String(value).replace(/[&<>"']/g, character => ({
+    "&": "&amp;",
+    "<": "&lt;",
+    ">": "&gt;",
+    '"': "&quot;",
+    "'": "&#039;"
+  })[character]);
 }
 
-.brand-icon {
-  background: linear-gradient(135deg,#b69aff,#7049db);
-  width: 38px;
-  height: 38px;
-  display: grid;
-  place-items: center;
-  border-radius: 12px;
+function money(value) {
+  return "₹" + Number(value || 0).toFixed(2).replace(/\.00$/, "");
 }
 
-nav, .header-right {
-  display: flex;
-  align-items: center;
-  gap: 9px;
+function formatDate(value) {
+  const date = new Date(value);
+  return Number.isNaN(date.getTime()) ? "Date unavailable" :
+    date.toLocaleString("en-IN", {
+      day: "2-digit",
+      month: "short",
+      year: "numeric",
+      hour: "2-digit",
+      minute: "2-digit"
+    });
 }
 
-.nav-btn, .cart-button, .secondary-btn {
-  color: var(--muted);
-  border: 1px solid transparent;
-  background: transparent;
-  padding: 10px 14px;
-  border-radius: 10px;
+function getNextToken() {
+  let counter = Number(localStorage.getItem(STORAGE.counter) || 0) + 1;
+  localStorage.setItem(STORAGE.counter, String(counter));
+  return "QB-" + String(counter).padStart(3, "0");
 }
 
-.nav-btn:hover, .nav-btn.active {
-  background: var(--surface2);
-  color: white;
+function getTotalCartItems() {
+  return cart.reduce((total, item) => total + item.quantity, 0);
 }
 
-.cart-button {
-  background: var(--surface2);
-  color: white;
-  border-color: var(--border);
+function getCartTotal() {
+  return cart.reduce((total, item) => total + item.price * item.quantity, 0);
 }
 
-#cartCount {
-  display: inline-grid;
-  place-items: center;
-  background: var(--purple);
-  color: white;
-  border-radius: 20px;
-  min-width: 21px;
-  height: 21px;
-  font-size: 12px;
-  margin-left: 5px;
+function getStatusClass(status) {
+  return String(status).toLowerCase().replace(/\s+/g, "-");
 }
 
-#userLabel { color: var(--muted); font-size: 13px; }
+/* =========================================
+   PAGE NAVIGATION
+   ========================================= */
 
-main { max-width: 1200px; width: 90%; margin: 0 auto; min-height: 70vh; }
+function showPage(pageName) {
+  document.querySelectorAll(".page").forEach(page => {
+    page.classList.toggle("active", page.id === pageName);
+  });
 
-.page { display: none; padding: 45px 0 65px; }
-.page.active { display: block; }
+  document.querySelectorAll(".nav-btn").forEach(button => {
+    button.classList.toggle("active", button.dataset.page === pageName);
+  });
 
-.hero {
-  min-height: 380px;
-  padding: 55px;
-  border-radius: 26px;
-  background:
-    radial-gradient(circle at 85% 20%,rgba(154,116,255,.32),transparent 34%),
-    linear-gradient(115deg,#201b35,#171523);
-  border: 1px solid #403354;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 30px;
-  overflow: hidden;
+  if (pageName === "orders") renderMyOrders();
+  if (pageName === "admin" && adminUnlocked) renderAdmin();
+
+  window.scrollTo({ top: 0, behavior: "smooth" });
 }
 
-.hero-content { max-width: 620px; }
+document.querySelectorAll("[data-page]").forEach(button => {
+  button.addEventListener("click", () => showPage(button.dataset.page));
+});
 
-.eyebrow {
-  color: #b49aff;
-  font-size: 11px;
-  font-weight: 800;
-  letter-spacing: 2px;
+document.querySelectorAll("[data-go]").forEach(button => {
+  button.addEventListener("click", () => showPage(button.dataset.go));
+});
+
+/* =========================================
+   FOOD MENU
+   ========================================= */
+
+function foodCard(item) {
+  return `
+    <article class="food-card">
+      <div class="food-art">${escapeHTML(item.emoji)}</div>
+      <div class="food-info">
+        <h3>${escapeHTML(item.name)}</h3>
+        <p>${escapeHTML(item.category)}</p>
+        <div class="food-bottom">
+          <span class="food-price">${money(item.price)}</span>
+          ${
+            item.available
+              ? `<button class="add-btn" data-add="${item.id}">+ Add</button>`
+              : `<span class="sold-out">Unavailable</span>`
+          }
+        </div>
+      </div>
+    </article>
+  `;
 }
 
-.hero h1, .page-heading h1 {
-  font: 700 clamp(36px,5vw,59px)/1.12 'Space Grotesk', sans-serif;
-  margin: 17px 0;
-  letter-spacing: -2px;
+function renderMenu() {
+  const searchInput = document.getElementById("searchMenu");
+  const search = searchInput ? searchInput.value.trim().toLowerCase() : "";
+
+  const filtered = menu.filter(item => {
+    const matchesSearch =
+      item.name.toLowerCase().includes(search) ||
+      item.category.toLowerCase().includes(search);
+
+    const matchesCategory =
+      activeCategory === "All" || item.category === activeCategory;
+
+    return matchesSearch && matchesCategory;
+  });
+
+  const grid = document.getElementById("menuGrid");
+
+  if (grid) {
+    grid.innerHTML = filtered.length
+      ? filtered.map(foodCard).join("")
+      : `<div class="empty-state">🍽️<br>No food items found.</div>`;
+  }
+
+  const categories = ["All", ...new Set(menu.map(item => item.category))];
+  const categoryContainer = document.getElementById("categories");
+
+  if (categoryContainer) {
+    categoryContainer.innerHTML = categories.map(category => `
+      <button class="category-btn ${activeCategory === category ? "active" : ""}"
+        data-category="${escapeHTML(category)}">
+        ${escapeHTML(category)}
+      </button>
+    `).join("");
+  }
+
+  const featured = document.getElementById("featuredMenu");
+  if (featured) {
+    const popular = menu.filter(item => item.available).slice(0, 3);
+    featured.innerHTML = popular.length
+      ? popular.map(foodCard).join("")
+      : `<div class="empty-state">No food items available.</div>`;
+  }
+
+  document.querySelectorAll("[data-add]").forEach(button => {
+    button.addEventListener("click", () => addToCart(Number(button.dataset.add)));
+  });
+
+  document.querySelectorAll("[data-category]").forEach(button => {
+    button.addEventListener("click", () => {
+      activeCategory = button.dataset.category;
+      renderMenu();
+    });
+  });
 }
 
-.hero h1 span { color: #ad92ff; }
-.hero p, .page-heading p { color: var(--muted); max-width: 540px; }
+document.getElementById("searchMenu").addEventListener("input", renderMenu);
 
-.hero-card {
-  min-width: 225px;
-  padding: 28px;
-  border-radius: 20px;
-  background: rgba(255,255,255,.07);
-  border: 1px solid rgba(255,255,255,.13);
-  text-align: center;
+/* =========================================
+   CART MANAGEMENT
+   ========================================= */
+
+function addToCart(id) {
+  const food = menu.find(item => item.id === id);
+
+  if (!food || !food.available) {
+    alert("This food item is currently unavailable.");
+    return;
+  }
+
+  const existing = cart.find(item => item.id === id);
+
+  if (existing) {
+    existing.quantity++;
+  } else {
+    cart.push({
+      id: food.id,
+      name: food.name,
+      price: Number(food.price),
+      emoji: food.emoji,
+      quantity: 1
+    });
+  }
+
+  saveData(STORAGE.cart, cart);
+  renderCart();
 }
 
-.food-emoji { font-size: 75px; margin-bottom: 10px; }
-.hero-card h2 { font: 600 20px 'Space Grotesk'; margin: 12px 0; }
-.hero-card p { font-size: 13px; }
+function changeQuantity(id, change) {
+  const item = cart.find(product => product.id === id);
+  if (!item) return;
 
-.primary-btn {
-  background: linear-gradient(135deg,#a88aff,#744de0);
-  color: white;
-  border: 0;
-  padding: 13px 20px;
-  border-radius: 11px;
-  font-weight: 700;
-  box-shadow: 0 7px 24px rgba(130,91,235,.2);
-  transition: .2s;
+  item.quantity += change;
+
+  if (item.quantity <= 0) {
+    cart = cart.filter(product => product.id !== id);
+  }
+
+  saveData(STORAGE.cart, cart);
+  renderCart();
 }
 
-.primary-btn:hover { transform: translateY(-2px); filter: brightness(1.1); }
-.hero .primary-btn { margin-top: 24px; }
-.full-btn { width: 100%; }
+function renderCart() {
+  const count = document.getElementById("cartCount");
+  const itemsContainer = document.getElementById("cartItems");
+  const total = document.getElementById("cartTotal");
 
-.stats-grid {
-  display: grid;
-  grid-template-columns: repeat(3,1fr);
-  gap: 16px;
-  margin: 27px 0 45px;
-}
+  if (count) count.textContent = getTotalCartItems();
 
-.stat-card {
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: 17px;
-  padding: 22px;
-}
+  if (itemsContainer) {
+    itemsContainer.innerHTML = cart.length
+      ? cart.map(item => `
+        <div class="cart-row">
+          <span class="cart-emoji">${escapeHTML(item.emoji)}</span>
+          <div class="cart-details">
+            <strong>${escapeHTML(item.name)}</strong>
+            <br><small>${money(item.price)} each</small>
+          </div>
+          <div class="quantity-controls">
+            <button data-minus="${item.id}">−</button>
+            <span>${item.quantity}</span>
+            <button data-plus="${item.id}">+</button>
+          </div>
+        </div>
+      `).join("")
+      : `<div class="empty-state">🛒<br>Your cart is empty.</div>`;
+  }
 
-.stat-card span { font-size: 23px; }
-.stat-card h2 { font: 700 28px 'Space Grotesk'; margin: 6px 0 0; }
-.stat-card p { color: var(--muted); font-size: 13px; }
+  if (total) total.textContent = money(getCartTotal());
 
-.section-heading {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  margin-bottom: 20px;
-}
+  document.querySelectorAll("[data-minus]").forEach(button => {
+    button.addEventListener("click", () =>
+      changeQuantity(Number(button.dataset.minus), -1));
+  });
 
-.section-heading h2, .panel h2, .drawer-heading h2 {
-  font: 600 24px 'Space Grotesk';
-  margin-top: 5px;
-}
-
-.text-btn { background: none; color: #b69aff; border: 0; font-weight: 700; }
-
-.food-grid {
-  display: grid;
-  grid-template-columns: repeat(3,minmax(0,1fr));
-  gap: 18px;
+  document.querySelectorAll("[data-plus]").forEach(button => {
+    button.addEventListener("click", () =>
+      changeQuantity(Number(button.dataset.plus), 1));
+  });
 }
 
-.food-card {
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: 18px;
-  overflow: hidden;
-  transition: .2s;
+function openCart() {
+  document.getElementById("cartDrawer").classList.add("open");
+  document.getElementById("cartDrawer").setAttribute("aria-hidden", "false");
 }
 
-.food-card:hover { transform: translateY(-4px); border-color: #7555b8; }
-.food-art {
-  min-height: 145px;
-  display: grid;
-  place-items: center;
-  font-size: 67px;
-  background: radial-gradient(circle at center,#3b3055,#252035);
+function closeCart() {
+  document.getElementById("cartDrawer").classList.remove("open");
+  document.getElementById("cartDrawer").setAttribute("aria-hidden", "true");
 }
 
-.food-info { padding: 17px; }
-.food-info h3 { font: 600 18px 'Space Grotesk'; }
-.food-info p { color: var(--muted); font-size: 12px; margin: 5px 0 14px; }
-.food-bottom { display: flex; align-items: center; justify-content: space-between; }
-.food-price { font-size: 18px; font-weight: 800; }
-.add-btn {
-  border: 1px solid #795bd1;
-  color: #c2adff;
-  background: rgba(150,110,255,.12);
-  border-radius: 9px;
-  padding: 8px 14px;
-  font-weight: 700;
-}
-.add-btn:hover { background: var(--purple2); color: white; }
-.sold-out { color: var(--red); font-size: 12px; }
+document.getElementById("cartButton").addEventListener("click", openCart);
+document.getElementById("closeCart").addEventListener("click", closeCart);
 
-.page-heading { margin-bottom: 28px; }
-.page-heading h1 { font-size: 43px; }
+document.getElementById("cartDrawer").addEventListener("click", event => {
+  if (event.target.id === "cartDrawer") closeCart();
+});
 
-.menu-tools { margin-bottom: 25px; }
-input, select {
-  background: #211e2d;
-  border: 1px solid var(--border);
-  color: white;
-  padding: 12px 14px;
-  border-radius: 10px;
-  width: 100%;
-  outline: none;
-}
-input:focus, select:focus { border-color: var(--purple); }
-input::placeholder { color: #827b92; }
-#searchMenu { max-width: 420px; }
+/* =========================================
+   PLACE ORDER
+   ========================================= */
 
-.categories {
-  display: flex;
-  gap: 9px;
-  flex-wrap: wrap;
-  margin-top: 15px;
-}
-.category-btn {
-  border: 1px solid var(--border);
-  color: var(--muted);
-  background: var(--surface);
-  border-radius: 20px;
-  padding: 8px 16px;
-}
-.category-btn.active { background: #392c5e; color: #d0beff; border-color: #7454ba; }
+function placeOrder() {
+  const customerInput = document.getElementById("customerName");
+  const customerName = customerInput.value.trim();
 
-.order-list { display: grid; gap: 15px; }
-.order-card, .panel {
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: 17px;
-  padding: 22px;
-}
-.order-top { display: flex; justify-content: space-between; gap: 15px; }
-.token-label { color: #b69aff; font-weight: 800; font-size: 20px; }
-.status {
-  display: inline-block;
-  border-radius: 30px;
-  padding: 5px 12px;
-  font-size: 11px;
-  font-weight: 800;
-  background: #3b3152;
-  color: #d4c5ff;
-}
-.status.ready { background: #173e35; color: var(--green); }
-.status.completed { background: #20394b; color: #83c6ff; }
-.status.cancelled { background: #48252f; color: #ff9cac; }
+  if (!cart.length) {
+    alert("Your cart is empty. Please add food items first.");
+    return;
+  }
 
-.empty-state {
-  padding: 45px 20px;
-  text-align: center;
-  background: var(--surface);
-  border: 1px dashed #48405c;
-  border-radius: 16px;
-  color: var(--muted);
-}
-.empty-state span { font-size: 40px; display: block; margin-bottom: 10px; }
+  if (!customerName) {
+    alert("Please enter your name before placing the order.");
+    customerInput.focus();
+    return;
+  }
 
-.admin-login {
-  max-width: 420px;
-  margin: auto;
-  background: var(--surface);
-  padding: 28px;
-  border: 1px solid var(--border);
-  border-radius: 17px;
-}
-.admin-login h2 { font: 600 23px 'Space Grotesk'; }
-.admin-login p { color: var(--muted); font-size: 13px; margin: 10px 0 18px; }
-.admin-login .primary-btn { width: 100%; margin-top: 14px; }
-.admin-login small { display: block; margin-top: 14px; color: var(--muted); }
+  const token = getNextToken();
 
-.admin-columns { display: grid; grid-template-columns: 1fr 1fr; gap: 17px; margin: 20px 0; }
-.panel h2 { margin-bottom: 17px; }
-.panel form { display: grid; gap: 13px; }
-.panel label, .customer-label { display: grid; gap: 7px; color: var(--muted); font-size: 13px; }
+  const order = {
+    id: Date.now(),
+    token,
+    customer: customerName,
+    items: cart.map(item => ({ ...item })),
+    total: getCartTotal(),
+    status: "Pending",
+    createdAt: new Date().toISOString()
+  };
 
-.admin-item, .admin-order {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 12px;
-  padding: 12px 0;
-  border-bottom: 1px solid var(--border);
-}
-.admin-item:last-child, .admin-order:last-child { border: 0; }
-.admin-item button, .admin-order button {
-  border: 1px solid var(--border);
-  background: var(--surface2);
-  color: var(--text);
-  padding: 7px 10px;
-  border-radius: 8px;
-}
-.danger-btn { color: #ff8a9b !important; }
-.secondary-btn { border: 1px solid var(--border); margin: 18px 0; }
+  orders.unshift(order);
+  saveData(STORAGE.orders, orders);
 
-.drawer {
-  position: fixed;
-  inset: 0;
-  background: rgba(0,0,0,.65);
-  z-index: 30;
-  display: none;
-  justify-content: flex-end;
-}
-.drawer.open { display: flex; }
-.drawer-panel {
-  width: min(430px,100%);
-  height: 100%;
-  overflow-y: auto;
-  background: #191724;
-  padding: 27px;
-  box-shadow: -10px 0 40px #0006;
-}
-.drawer-heading { display: flex; justify-content: space-between; align-items: center; margin-bottom: 22px; }
-.close-btn { border: 0; background: none; color: white; font-size: 22px; }
-.cart-row { display: flex; align-items: center; gap: 12px; padding: 13px 0; border-bottom: 1px solid var(--border); }
-.cart-row .cart-emoji { font-size: 30px; }
-.cart-row .cart-details { flex: 1; }
-.cart-row small { color: var(--muted); }
-.quantity-controls { display: flex; align-items: center; gap: 8px; }
-.quantity-controls button { border: 1px solid var(--border); background: var(--surface2); color: white; border-radius: 6px; width: 26px; height: 26px; }
-.cart-total { display: flex; justify-content: space-between; border-top: 1px solid var(--border); padding: 18px 0; margin-top: 15px; }
-.customer-label { margin-bottom: 16px; }
-.small-note { color: var(--muted); font-size: 11px; text-align: center; margin-top: 12px; }
+  cart = [];
+  saveData(STORAGE.cart, cart);
+  customerInput.value = "";
 
-.modal {
-  position: fixed;
-  inset: 0;
-  background: rgba(0,0,0,.8);
-  z-index: 40;
-  display: none;
-  place-items: center;
-  padding: 20px;
-}
-.modal.open { display: grid; }
-.modal-card {
-  position: relative;
-  background: var(--surface);
-  border: 1px solid #51416e;
-  border-radius: 23px;
-  padding: 36px;
-  text-align: center;
-  width: min(390px,100%);
-}
-.modal-card .close-btn { position: absolute; right: 17px; top: 13px; }
-.token-icon { font-size: 48px; margin: 20px 0 5px; }
-.modal-card h1 { font: 700 43px 'Space Grotesk'; color: #b69aff; margin: 8px 0; }
-.modal-card p { color: var(--muted); margin-bottom: 14px; }
+  renderEverything();
+  closeCart();
 
-footer {
-  text-align: center;
-  padding: 35px 15px;
-  color: var(--muted);
-  border-top: 1px solid var(--border);
-  margin-top: 20px;
-}
-footer strong { color: white; font: 700 20px 'Space Grotesk'; }
-footer p { font-size: 13px; margin: 5px 0; }
-footer small { font-size: 11px; }
+  document.getElementById("tokenNumber").textContent = token;
+  document.getElementById("tokenMessage").textContent =
+    "Thank you, " + customerName + "! Your order has been placed successfully.";
 
-[hidden] { display: none !important; }
+  document.getElementById("tokenModal").classList.add("open");
+}
 
-@media(max-width:850px) {
-  .topbar { justify-content: center; }
-  nav { order: 3; width: 100%; justify-content: center; flex-wrap: wrap; }
-  .hero { padding: 35px; }
-  .hero-card { min-width: 180px; }
-  .food-grid { grid-template-columns: repeat(2,minmax(0,1fr)); }
+document.getElementById("checkoutButton").addEventListener("click", placeOrder);
+
+document.getElementById("closeToken").addEventListener("click", () => {
+  document.getElementById("tokenModal").classList.remove("open");
+});
+
+document.getElementById("viewOrdersButton").addEventListener("click", () => {
+  document.getElementById("tokenModal").classList.remove("open");
+  showPage("orders");
+});
+
+/* =========================================
+   STUDENT ORDER TRACKING
+   ========================================= */
+
+function renderMyOrders() {
+  const container = document.getElementById("orderList");
+
+  if (!container) return;
+
+  if (!orders.length) {
+    container.innerHTML = `
+      <div class="empty-state">
+        🎟️<br><strong>No orders yet</strong>
+        <p>Place your first order from the menu.</p>
+      </div>`;
+    return;
+  }
+
+  container.innerHTML = orders.map(order => `
+    <article class="order-card">
+      <div class="order-top">
+        <div>
+          <div class="token-label">${escapeHTML(order.token)}</div>
+          <small>${formatDate(order.createdAt)}</small>
+        </div>
+        <span class="status ${getStatusClass(order.status)}">
+          ${escapeHTML(order.status)}
+        </span>
+      </div>
+      <p><strong>Items:</strong> ${
+        order.items.map(item =>
+          `${escapeHTML(item.name)} × ${item.quantity}`
+        ).join(", ")
+      }</p>
+      <p><strong>Total:</strong> ${money(order.total)}</p>
+    </article>
+  `).join("");
 }
-@media(max-width:600px) {
-  main { width: 92%; }
-  .topbar { gap: 10px; }
-  nav { gap: 3px; }
-  .nav-btn { padding: 8px; font-size: 12px; }
-  .header-right { font-size: 12px; }
-  .hero { padding: 28px 22px; }
-  .hero-card { display: none; }
-  .hero h1 { font-size: 39px; }
-  .stats-grid { gap: 9px; }
-  .stat-card { padding: 14px; }
-  .stat-card h2 { font-size: 21px; }
-  .stat-card p { font-size: 11px; }
-  .food-grid { grid-template-columns: 1fr; }
-  .admin-columns { grid-template-columns: 1fr; }
-  .page-heading h1 { font-size: 34px; }
+
+/* =========================================
+   ADMIN LOGIN AND DASHBOARD
+   ========================================= */
+
+document.getElementById("adminLoginButton").addEventListener("click", unlockAdmin);
+
+document.getElementById("adminPassword").addEventListener("keydown", event => {
+  if (event.key === "Enter") unlockAdmin();
+});
+
+function unlockAdmin() {
+  const password = document.getElementById("adminPassword").value;
+
+  if (password !== ADMIN_PASSWORD) {
+    alert("Incorrect administrator password.");
+    return;
+  }
+
+  adminUnlocked = true;
+  document.getElementById("adminLogin").hidden = true;
+  document.getElementById("adminPanel").hidden = false;
+  document.getElementById("adminPassword").value = "";
+
+  renderAdmin();
 }
+
+document.getElementById("adminLogout").addEventListener("click", () => {
+  adminUnlocked = false;
+  document.getElementById("adminLogin").hidden = false;
+  document.getElementById("adminPanel").hidden = true;
+  document.getElementById("adminPassword").value = "";
+});
+
+/* =========================================
+   ADMIN STATISTICS AND ORDER MANAGEMENT
+   ========================================= */
+
+function renderAdmin() {
+  if (!adminUnlocked) return;
+
+  const pending = orders.filter(order => order.status === "Pending").length;
+  const completedSales = orders
+    .filter(order => order.status === "Completed")
+    .reduce((sum, order) => sum + Number(order.total), 0);
+
+  document.getElementById("adminOrders").textContent = orders.length;
+  document.getElementById("pendingOrders").textContent = pending;
+  document.getElementById("totalSales").textContent = money(completedSales);
+
+  renderAdminMenu();
+  renderAdminOrders();
+}
+
+function renderAdminOrders() {
+  const container = document.getElementById("adminOrderList");
+
+  if (!orders.length) {
+    container.innerHTML = `<div class="empty-state">📦<br>No orders have been placed yet.</div>`;
+    return;
+  }
+
+  container.innerHTML = orders.map(order => `
+    <div class="admin-order" style="align-items:flex-start;flex-wrap:wrap">
+      <div style="flex:1;min-width:200px">
+        <strong class="token-label">${escapeHTML(order.token)}</strong>
+        <p><strong>Student:</strong> ${escapeHTML(order.customer)}</p>
+        <p><strong>Items:</strong> ${
+          order.items.map(item =>
+            `${escapeHTML(item.name)} × ${item.quantity}`
+          ).join(", ")
+        }</p>
+        <p><strong>Total:</strong> ${money(order.total)}</p>
+        <p><strong>Placed:</strong> ${formatDate(order.createdAt)}</p>
+        <p><span class="status ${getStatusClass(order.status)}">${escapeHTML(order.status)}</span></p>
+      </div>
+      <div style="min-width:145px">
+        <label style="display:grid;gap:6px;font-size:12px;color:var(--muted)">
+          Update status
+          <select data-status="${order.id}">
+            ${["Pending", "Preparing", "Ready", "Completed", "Cancelled"].map(status => `
+              <option value="${status}" ${order.status === status ? "selected" : ""}>
+                ${status}
+              </option>
+            `).join("")}
+          </select>
+        </label>
+      </div>
+    </div>
+  `).join("");
+
+  document.querySelectorAll("[data-status]").forEach(select => {
+    select.addEventListener("change", () => {
+      const order = orders.find(item => item.id === Number(select.dataset.status));
+      if (!order) return;
+
+      order.status = select.value;
+      saveData(STORAGE.orders, orders);
+      renderEverything();
+    });
+  });
+}
+
+/* =========================================
+   ADMIN MENU MANAGEMENT
+   ========================================= */
+
+function renderAdminMenu() {
+  const container = document.getElementById("adminMenuList");
+
+  container.innerHTML = menu.map(item => `
+    <div class="admin-item">
+      <div>
+        <strong>${escapeHTML(item.emoji)} ${escapeHTML(item.name)}</strong>
+        <br><small>${money(item.price)} • ${escapeHTML(item.category)}</small>
+        <br><small>${item.available ? "Available" : "Unavailable"}</small>
+      </div>
+      <div style="display:flex;gap:6px;flex-wrap:wrap">
+        <button data-toggle="${item.id}">
+          ${item.available ? "Disable" : "Enable"}
+        </button>
+        <button class="danger-btn" data-delete="${item.id}">Delete</button>
+      </div>
+    </div>
+  `).join("");
+
+  document.querySelectorAll("[data-toggle]").forEach(button => {
+    button.addEventListener("click", () => {
+      const item = menu.find(food => food.id === Number(button.dataset.toggle));
+      if (!item) return;
+
+      item.available = !item.available;
+      saveData(STORAGE.menu, menu);
+      renderEverything();
+    });
+  });
+
+  document.querySelectorAll("[data-delete]").forEach(button => {
+    button.addEventListener("click", () => {
+      const id = Number(button.dataset.delete);
+      const item = menu.find(food => food.id === id);
+      if (!item) return;
+
+      if (!confirm(`Delete ${item.name} from the menu?`)) return;
+
+      menu = menu.filter(food => food.id !== id);
+      cart = cart.filter(food => food.id !== id);
+
+      saveData(STORAGE.menu, menu);
+      saveData(STORAGE.cart, cart);
+      renderEverything();
+    });
+  });
+}
+
+document.getElementById("addFoodForm").addEventListener("submit", event => {
+  event.preventDefault();
+
+  const name = document.getElementById("foodName").value.trim();
+  const price = Number(document.getElementById("foodPrice").value);
+  const category = document.getElementById("foodCategory").value;
+  const emoji = document.getElementById("foodEmoji").value.trim() || "🍽️";
+
+  if (!name || !Number.isFinite(price) || price <= 0) {
+    alert("Enter a valid food name and price.");
+    return;
+  }
+
+  menu.push({
+    id: Date.now(),
+    name,
+    price,
+    category,
+    emoji,
+    available: true
+  });
+
+  saveData(STORAGE.menu, menu);
+  event.target.reset();
+  document.getElementById("foodEmoji").value = "🍽️";
+
+  renderEverything();
+  alert("Food item added successfully!");
+});
+
+/* =========================================
+   HOME STATISTICS AND FULL REFRESH
+   ========================================= */
+
+function renderHomeStats() {
+  document.getElementById("homeMenuCount").textContent = menu.length;
+  document.getElementById("homeOrderCount").textContent = orders.length;
+}
+
+function renderEverything() {
+  renderHomeStats();
+  renderMenu();
+  renderCart();
+  renderMyOrders();
+
+  if (adminUnlocked) renderAdmin();
+}
+
+/* =========================================
+   START APPLICATION
+   ========================================= */
+
+function startQueueBite() {
+  renderEverything();
+  showPage("home");
+  console.log("QueueBite loaded successfully.");
+}
+
+startQueueBite();
